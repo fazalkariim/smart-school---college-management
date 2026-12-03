@@ -67,7 +67,7 @@ export class SubjectsService {
       const inClasses = await em.count(ClassSubject, { where: { subjectId: id } });
       const inTeaching = await em.count(TeachingAssignment, { where: { subjectId: id } });
       if (inClasses > 0 || inTeaching > 0) {
-        throw new ConflictException('Ye subject classes me lagaya hua hai. Pehle classes se hatayen');
+        throw new ConflictException('This subject is used by one or more classes. Remove it from them first');
       }
       await em.getRepository(Subject).softRemove(subject);
     });

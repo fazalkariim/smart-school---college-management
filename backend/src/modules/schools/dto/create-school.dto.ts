@@ -32,7 +32,7 @@ export class CreateSchoolDto {
   @MinLength(3)
   @MaxLength(100)
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-    message: 'slug sirf lowercase letters, numbers aur hyphen (-) ho sakta hai',
+    message: 'slug can only contain lowercase letters, numbers and hyphens (-)',
   })
   slug?: string;
 

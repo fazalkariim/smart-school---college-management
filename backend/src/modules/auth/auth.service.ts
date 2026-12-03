@@ -37,8 +37,19 @@ export class AuthService {
     }
   }
 
-  private toProfile(u: User) {
-    return { id: u.id, email: u.email, fullName: u.fullName, role: u.role, schoolId: u.schoolId };
+  // Frontend ko school ka naam chahiye (sidebar/header), isliye profile me school bhi jati hai.
+  private async toProfile(u: User) {
+    const school = u.schoolId
+      ? await this.schools.findOne({ where: { id: u.schoolId }, select: { id: true, code: true, name: true } })
+      : null;
+    return {
+      id: u.id,
+      email: u.email,
+      fullName: u.fullName,
+      role: u.role,
+      schoolId: u.schoolId,
+      school: school ? { id: school.id, code: school.code, name: school.name } : null,
+    };
   }
 
   private async issueTokens(user: User) {
@@ -57,7 +68,7 @@ export class AuthService {
     await this.tenantDb.runWith(this.ctxFor(user.schoolId), (em) =>
       em.getRepository(User).update(user.id, { refreshTokenHash: this.hashToken(refreshToken) }),
     );
-    return { accessToken, refreshToken, user: this.toProfile(user) };
+    return { accessToken, refreshToken, user: await this.toProfile(user) };
   }
 
   async login(dto: LoginDto) {
@@ -135,6 +146,6 @@ export class AuthService {
       em.getRepository(User).findOne({ where: { id: userId } }),
     );
     if (!user) throw new UnauthorizedException();
-    return this.toProfile(user);
+    return await this.toProfile(user);
   }
 }

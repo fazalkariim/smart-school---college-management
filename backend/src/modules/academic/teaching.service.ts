@@ -55,7 +55,7 @@ export class TeachingService {
 
         if (subjectIds.length) {
           const found = await em.count(Subject, { where: { id: In(subjectIds) } });
-          if (found !== subjectIds.length) throw new BadRequestException('Koi subject is school me maujood nahi');
+          if (found !== subjectIds.length) throw new BadRequestException('One or more subjects do not exist in this school');
         }
 
         const current = await em.find(ClassSubject, { where: { classId } });
@@ -69,7 +69,7 @@ export class TeachingService {
             [classId, removed.map((r) => r.subjectId)],
           )) as unknown[];
           if (inUse.length) {
-            throw new ConflictException('Hatayi ja rahi subject ka teacher kisi section me laga hai. Pehle assignment hatayen');
+            throw new ConflictException('A teacher is still assigned to the subject being removed. Remove that assignment first');
           }
           await em.getRepository(ClassSubject).delete({ id: In(removed.map((r) => r.id)) });
         }
@@ -98,7 +98,7 @@ export class TeachingService {
         if (!subject) throw new NotFoundException('Subject not found');
 
         const inClass = await em.count(ClassSubject, { where: { classId: section.classId, subjectId: dto.subjectId } });
-        if (!inClass) throw new BadRequestException('Ye subject is section ki class me shamil nahi. Pehle class ke subjects me lagayen');
+        if (!inClass) throw new BadRequestException('This subject is not taught in the class of this section. Add it to the class subjects first');
 
         await assertActiveTeacher(em, dto.teacherId);
 

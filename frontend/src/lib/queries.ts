@@ -1,0 +1,106 @@
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { api } from "./api";
+import type {
+  Capacity,
+  ClassRow,
+  Page,
+  Role,
+  SchoolRow,
+  SectionRow,
+  StudentDetail,
+  StudentRow,
+  StudentStatus,
+  UserRow,
+} from "./types";
+
+export function useSchools(params: { page: number; search: string }) {
+  return useQuery({
+    queryKey: ["schools", params],
+    queryFn: () =>
+      api<Page<SchoolRow>>("/schools", { query: { page: params.page, limit: 15, search: params.search } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStudents(params: { page: number; search: string; status?: StudentStatus }) {
+  return useQuery({
+    queryKey: ["students", params],
+    queryFn: () =>
+      api<Page<StudentRow>>("/students", {
+        query: { page: params.page, limit: 20, search: params.search, status: params.status },
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCapacity() {
+  return useQuery({ queryKey: ["students", "capacity"], queryFn: () => api<Capacity>("/students/capacity") });
+}
+
+export function useClasses() {
+  return useQuery({ queryKey: ["classes"], queryFn: () => api<ClassRow[]>("/classes") });
+}
+
+// Sirf total chahiye, is liye limit=1
+export function useUserCount(role: Role) {
+  return useQuery({
+    queryKey: ["users", "count", role],
+    queryFn: async () => (await api<Page<unknown>>("/users", { query: { role, limit: 1 } })).total,
+  });
+}
+
+export function useStudent(id: string | null) {
+  return useQuery({
+    queryKey: ["students", "detail", id],
+    queryFn: () => api<StudentDetail>(`/students/${id}`),
+    enabled: id !== null,
+  });
+}
+
+export function useClassSections(classId: string) {
+  return useQuery({
+    queryKey: ["classes", classId, "sections"],
+    queryFn: () => api<SectionRow[]>(`/classes/${classId}/sections`),
+  });
+}
+
+export interface ClassWithSections {
+  id: string;
+  name: string;
+  sections: SectionRow[];
+}
+
+// Student ko section dene ke liye sab classes ke sections ek saath chahiye hote hain.
+export function useSectionOptions() {
+  const classes = useClasses();
+  const list = classes.data ?? [];
+  const results = useQueries({
+    queries: list.map((c) => ({
+      queryKey: ["classes", c.id, "sections"],
+      queryFn: () => api<SectionRow[]>(`/classes/${c.id}/sections`),
+    })),
+  });
+  const groups: ClassWithSections[] = list.map((c, i) => ({ id: c.id, name: c.name, sections: results[i]?.data ?? [] }));
+  const pending = classes.isPending || results.some((r) => r.isPending);
+  const error = classes.error ?? results.find((r) => r.error)?.error ?? null;
+  return { groups, pending, error, hasClasses: list.length > 0 };
+}
+
+export function useAccounts(params: { role: "TEACHER" | "PARENT"; page: number; search: string }) {
+  return useQuery({
+    queryKey: ["users", "list", params],
+    queryFn: () =>
+      api<Page<UserRow>>("/users", {
+        query: { role: params.role, page: params.page, limit: 20, search: params.search },
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Select me dikhane ke liye active accounts (backend ka max limit 100 hai).
+export function useAccountOptions(role: "TEACHER" | "PARENT") {
+  return useQuery({
+    queryKey: ["users", "options", role],
+    queryFn: () => api<Page<UserRow>>("/users", { query: { role, isActive: true, limit: 100 } }),
+  });
+}

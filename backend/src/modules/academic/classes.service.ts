@@ -102,7 +102,7 @@ export class ClassesService {
     await this.tenantDb.run(async (em) => {
       const cls = await this.mustFind(em, id);
       const sections = await em.count(Section, { where: { classId: id } });
-      if (sections > 0) throw new ConflictException('Is class ke sections maujood hain. Pehle sections delete karein');
+      if (sections > 0) throw new ConflictException('This class still has sections. Delete them first');
       // Class ke subjects ki mapping class ke saath hat jati hai
       await em.getRepository(ClassSubject).delete({ classId: id });
       await em.getRepository(SchoolClass).softRemove(cls);

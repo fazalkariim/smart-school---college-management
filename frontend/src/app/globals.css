@@ -1,26 +1,129 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+  Design idea: a school register.
+  Pages are ruled sheets with a red margin line, admission numbers are set in
+  tabular figures, and data lives in ruled rows instead of a grid of cards.
+*/
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: #edf0ea;
+  --color-sheet: #fbfcfa;
+  --color-ink: #16233b;
+  --color-muted: #4f5b70;
+  --color-rule: #d3d9cd;
+  --color-brand: #0e5a4a;
+  --color-brand-deep: #0a4136;
+  --color-brand-wash: #dcebe5;
+  --color-margin: #b3382a;
+  --color-margin-wash: #f6e3df;
+  --color-pencil: #a86f08;
+  --color-pencil-wash: #f7ecd0;
+
+  --font-sans: var(--font-body-face);
+  --font-display: var(--font-display-face);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-paper);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body-face), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Figures line up in columns: admission numbers, counts, fees. */
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The register page: content sits to the right of a red margin line. */
+.register-page {
+  position: relative;
+  padding-left: 2.25rem;
+}
+.register-page::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 1.1rem;
+  width: 2px;
+  background: var(--color-margin);
+  opacity: 0.55;
+}
+@media (min-width: 768px) {
+  .register-page {
+    padding-left: 4.5rem;
+  }
+  .register-page::before {
+    left: 3rem;
+  }
+}
+
+/* Ruled paper on the sign-in panel. */
+.ruled-paper {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 35px,
+    rgb(255 255 255 / 0.09) 35px,
+    rgb(255 255 255 / 0.09) 36px
+  );
+}
+.ruled-paper::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 4.5rem;
+  width: 2px;
+  background: var(--color-margin);
+  opacity: 0.85;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dialogs: modal rises a little, sheet slides in from the edge it is attached to. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog::backdrop {
+  background: rgb(22 35 59 / 0.45);
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(1.5rem);
+    opacity: 0;
+  }
+}
+@keyframes modal-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+dialog[open].sheet-panel {
+  animation: sheet-in 170ms ease-out;
+}
+dialog[open].modal-panel {
+  animation: modal-in 150ms ease-out;
 }

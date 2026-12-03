@@ -88,7 +88,10 @@ export class SchoolsService {
       skip: (q.page - 1) * q.limit,
       take: q.limit,
     });
-    return { items, total, page: q.page, limit: q.limit };
+    // Har school ke active students ek hi query me (N+1 se bachne ke liye)
+    const counts = await this.activeStudentCounts(items.map((s) => s.id));
+    const withUsage = items.map((s) => Object.assign({}, s, { activeStudents: counts.get(s.id) ?? 0 }));
+    return { items: withUsage, total, page: q.page, limit: q.limit };
   }
 
   async findOne(id: string): Promise<School> {
@@ -182,6 +185,20 @@ export class SchoolsService {
         ) as Promise<{ n: number }[]>,
     );
     return rows[0].n;
+  }
+
+  private async activeStudentCounts(schoolIds: string[]): Promise<Map<string, number>> {
+    if (!schoolIds.length) return new Map();
+    const rows = await this.tenantDb.run(
+      (em) =>
+        em.query(
+          `SELECT school_id AS "schoolId", count(*)::int AS n FROM students
+            WHERE school_id = ANY($1::uuid[]) AND status = 'ACTIVE' AND deleted_at IS NULL
+            GROUP BY school_id`,
+          [schoolIds],
+        ) as Promise<{ schoolId: string; n: number }[]>,
+    );
+    return new Map(rows.map((r) => [r.schoolId, r.n]));
   }
 
   private async insertPrincipal(em: EntityManager, schoolId: string, dto: CreatePrincipalDto) {
