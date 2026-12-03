@@ -10,6 +10,7 @@ import { HealthModule } from './health/health.module';
 import { AcademicModule } from './modules/academic/academic.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { SchoolsModule } from './modules/schools/schools.module';
+import { StudentsModule } from './modules/students/students.module';
 import { UsersModule } from './modules/users/users.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 
@@ -22,6 +23,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     SchoolsModule,
     UsersModule,
     AcademicModule,
+    StudentsModule,
     AuthModule,
     HealthModule,
   ],

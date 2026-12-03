@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager, ILike } from 'typeorm';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
+import { rejectNulls } from '../../common/utils/patch';
 import { mapAcademicDbError } from './academic.helpers';
 import { ClassSubject } from './class-subject.entity';
 import { CreateSubjectDto, UpdateSubjectDto } from './dto/subject.dto';
@@ -47,6 +48,7 @@ export class SubjectsService {
   }
 
   async update(id: string, dto: UpdateSubjectDto) {
+    rejectNulls(dto, ['name']);
     try {
       return await this.tenantDb.run(async (em) => {
         const subject = await this.mustFind(em, id);

@@ -32,6 +32,12 @@ export class SchoolsController {
     return this.schools.findOne(id);
   }
 
+  // Student limit aur ab tak kitni use hui
+  @Get(':id/usage')
+  usage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.schools.getUsage(id);
+  }
+
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSchoolDto) {
     return this.schools.update(id, dto);

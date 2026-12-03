@@ -3,6 +3,7 @@ import { EntityManager, FindOptionsWhere, In } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
 import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { rejectNulls } from '../../common/utils/patch';
 import { mapAcademicDbError, userNameMap } from './academic.helpers';
 import { ClassSubject } from './class-subject.entity';
 import { SchoolClass } from './class.entity';
@@ -56,6 +57,15 @@ export class ClassesService {
         sections.map((s) => s.classTeacherId),
       );
 
+      const countRows = sections.length
+        ? ((await em.query(
+            `SELECT section_id, count(*)::int AS n FROM students
+              WHERE section_id = ANY($1::uuid[]) AND status = 'ACTIVE' AND deleted_at IS NULL GROUP BY section_id`,
+            [sections.map((s) => s.id)],
+          )) as { section_id: string; n: number }[])
+        : [];
+      const counts = new Map(countRows.map((r) => [r.section_id, r.n]));
+
       const links = await em.find(ClassSubject, { where: { classId: id } });
       const subjects = links.length
         ? await em.find(Subject, { where: { id: In(links.map((l) => l.subjectId)) }, order: { name: 'ASC' } })
@@ -64,7 +74,10 @@ export class ClassesService {
       // Entity ko plain object me badal kar sections aur subjects jodte hain
       return Object.assign({}, cls, {
         sections: sections.map((s) =>
-          Object.assign({}, s, { classTeacherName: s.classTeacherId ? (names.get(s.classTeacherId) ?? null) : null }),
+          Object.assign({}, s, {
+            classTeacherName: s.classTeacherId ? (names.get(s.classTeacherId) ?? null) : null,
+            studentCount: counts.get(s.id) ?? 0,
+          }),
         ),
         subjects,
       });
@@ -72,6 +85,7 @@ export class ClassesService {
   }
 
   async update(id: string, dto: UpdateClassDto) {
+    rejectNulls(dto, ['name', 'sortOrder']);
     try {
       return await this.tenantDb.run(async (em) => {
         const cls = await this.mustFind(em, id);

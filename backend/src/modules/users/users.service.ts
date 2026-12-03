@@ -3,6 +3,7 @@ import * as argon2 from 'argon2';
 import { EntityManager, FindOptionsWhere, ILike } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { PG_UNIQUE_VIOLATION, pgErrorInfo } from '../../common/utils/db-error';
+import { rejectNulls } from '../../common/utils/patch';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
 import { CreateUserDto, MANAGEABLE_ROLES } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -66,6 +67,7 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto) {
+    rejectNulls(dto, ['fullName', 'email']);
     try {
       return await this.tenantDb.run(async (em) => {
         const user = await this.mustFindManageable(em, id);

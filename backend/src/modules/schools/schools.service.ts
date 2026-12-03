@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { EntityManager, FindOptionsWhere, ILike, Repository } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
+import { rejectNulls } from '../../common/utils/patch';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
 import { User } from '../users/user.entity';
 import { ChangeSchoolStatusDto } from './dto/change-status.dto';
@@ -97,9 +98,18 @@ export class SchoolsService {
   }
 
   async update(id: string, dto: UpdateSchoolDto) {
+    rejectNulls(dto, ['name', 'studentLimit', 'monthlyRent', 'yearlyRent']);
     const school = await this.findOne(id);
 
     if (dto.slug && dto.slug !== school.slug) await this.assertSlugFree(dto.slug, id);
+
+    // Limit current active students se kam nahi ho sakti
+    if (dto.studentLimit !== undefined) {
+      const used = await this.activeStudentCount(id);
+      if (dto.studentLimit < used) {
+        throw new ConflictException(`Student limit cannot be lower than the current active students (${used})`);
+      }
+    }
 
     if (dto.name !== undefined) school.name = dto.name;
     if (dto.slug !== undefined) school.slug = dto.slug;
@@ -117,6 +127,17 @@ export class SchoolsService {
     } catch (e) {
       throw this.mapUniqueViolation(e);
     }
+  }
+
+  // Super Admin: school ki limit aur kitni use hui
+  async getUsage(id: string) {
+    const school = await this.findOne(id);
+    const activeStudents = await this.activeStudentCount(id);
+    return {
+      studentLimit: school.studentLimit,
+      activeStudents,
+      remaining: Math.max(school.studentLimit - activeStudents, 0),
+    };
   }
 
   async setStatus(id: string, dto: ChangeSchoolStatusDto) {
@@ -150,6 +171,18 @@ export class SchoolsService {
   }
 
   // ---------- helpers ----------
+
+  // Super Admin ke context me RLS sab schools ki rows dikhati hai, is liye school_id se filter zaroori hai
+  private async activeStudentCount(schoolId: string): Promise<number> {
+    const rows = await this.tenantDb.run(
+      (em) =>
+        em.query(
+          `SELECT count(*)::int AS n FROM students WHERE school_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL`,
+          [schoolId],
+        ) as Promise<{ n: number }[]>,
+    );
+    return rows[0].n;
+  }
 
   private async insertPrincipal(em: EntityManager, schoolId: string, dto: CreatePrincipalDto) {
     const repo = em.getRepository(User);

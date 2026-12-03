@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager, FindOptionsWhere, In } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
 import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { rejectNulls } from '../../common/utils/patch';
 import { assertActiveTeacher, mapAcademicDbError, userNameMap } from './academic.helpers';
 import { SchoolClass } from './class.entity';
 import { CreateSectionDto, UpdateSectionDto } from './dto/section.dto';
@@ -57,8 +58,15 @@ export class SectionsService {
         em,
         sections.map((s) => s.classTeacherId),
       );
+      const counts = await this.activeStudentCounts(
+        em,
+        sections.map((s) => s.id),
+      );
       return sections.map((s) =>
-        Object.assign({}, s, { classTeacherName: s.classTeacherId ? (names.get(s.classTeacherId) ?? null) : null }),
+        Object.assign({}, s, {
+          classTeacherName: s.classTeacherId ? (names.get(s.classTeacherId) ?? null) : null,
+          studentCount: counts.get(s.id) ?? 0,
+        }),
       );
     });
   }
@@ -75,11 +83,18 @@ export class SectionsService {
   }
 
   async update(id: string, dto: UpdateSectionDto) {
+    rejectNulls(dto, ['name', 'capacity']);
     try {
       return await this.tenantDb.run(async (em) => {
         const section = await this.mustFind(em, id);
         if (dto.name !== undefined) section.name = dto.name;
-        if (dto.capacity !== undefined) section.capacity = dto.capacity;
+        if (dto.capacity !== undefined) {
+          const used = (await this.activeStudentCounts(em, [id])).get(id) ?? 0;
+          if (dto.capacity < used) {
+            throw new ConflictException(`Section already has ${used} active students, capacity cannot be lower`);
+          }
+          section.capacity = dto.capacity;
+        }
         if (dto.classTeacherId !== undefined) {
           if (dto.classTeacherId) await assertActiveTeacher(em, dto.classTeacherId);
           section.classTeacherId = dto.classTeacherId;
@@ -95,6 +110,13 @@ export class SectionsService {
   async remove(id: string) {
     await this.tenantDb.run(async (em) => {
       const section = await this.mustFind(em, id);
+      const students = (await em.query(
+        `SELECT count(*)::int AS n FROM students WHERE section_id = $1 AND deleted_at IS NULL`,
+        [id],
+      )) as { n: number }[];
+      if (students[0].n > 0) {
+        throw new ConflictException('Section still has students. Move them to another section first');
+      }
       // Section ke teaching assignments section ke saath hat jate hain
       await em.getRepository(TeachingAssignment).delete({ sectionId: id });
       await em.getRepository(Section).softRemove(section);
@@ -103,6 +125,17 @@ export class SectionsService {
   }
 
   // ---------- helpers ----------
+
+  // Section me ACTIVE students ki ginti (section id -> count)
+  async activeStudentCounts(em: EntityManager, sectionIds: string[]): Promise<Map<string, number>> {
+    if (!sectionIds.length) return new Map();
+    const rows = (await em.query(
+      `SELECT section_id, count(*)::int AS n FROM students
+        WHERE section_id = ANY($1::uuid[]) AND status = 'ACTIVE' AND deleted_at IS NULL GROUP BY section_id`,
+      [sectionIds],
+    )) as { section_id: string; n: number }[];
+    return new Map(rows.map((r) => [r.section_id, r.n]));
+  }
 
   private async mustFind(em: EntityManager, id: string): Promise<Section> {
     const section = await em.findOne(Section, { where: { id } });
