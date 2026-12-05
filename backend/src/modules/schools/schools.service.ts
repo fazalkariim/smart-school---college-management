@@ -5,6 +5,8 @@ import { EntityManager, FindOptionsWhere, ILike, Repository } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { rejectNulls } from '../../common/utils/patch';
 import { TenantDbService } from '../../tenancy/tenant-db.service';
+import { ResetPasswordDto, SetUserStatusDto, UpdateUserDto } from '../users/dto/update-user.dto';
+import { UserStatusService } from '../users/user-status.service';
 import { User } from '../users/user.entity';
 import { ChangeSchoolStatusDto } from './dto/change-status.dto';
 import { CreatePrincipalDto } from './dto/create-principal.dto';
@@ -25,6 +27,7 @@ export class SchoolsService {
   constructor(
     @InjectRepository(School) private readonly schools: Repository<School>,
     private readonly tenantDb: TenantDbService,
+    private readonly userStatus: UserStatusService,
   ) {}
 
   // ---------- JwtAuthGuard ke liye ----------
@@ -173,7 +176,51 @@ export class SchoolsService {
     }
   }
 
+  async updatePrincipal(schoolId: string, userId: string, dto: UpdateUserDto) {
+    rejectNulls(dto, ['fullName', 'email']);
+    try {
+      return await this.tenantDb.run(async (em) => {
+        const user = await this.mustFindPrincipal(em, schoolId, userId);
+        if (dto.fullName !== undefined) user.fullName = dto.fullName;
+        if (dto.email !== undefined) user.email = dto.email;
+        return this.toPrincipal(await em.getRepository(User).save(user));
+      });
+    } catch (e) {
+      throw this.mapUniqueViolation(e);
+    }
+  }
+
+  async setPrincipalStatus(schoolId: string, userId: string, dto: SetUserStatusDto) {
+    const result = await this.tenantDb.run(async (em) => {
+      const user = await this.mustFindPrincipal(em, schoolId, userId);
+      user.isActive = dto.isActive;
+      // Band karte waqt refresh token bhi khatam: naya access token nahi ban sakta
+      if (!dto.isActive) user.refreshTokenHash = null;
+      return this.toPrincipal(await em.getRepository(User).save(user));
+    });
+    this.userStatus.invalidate(userId);
+    return result;
+  }
+
+  async resetPrincipalPassword(schoolId: string, userId: string, dto: ResetPasswordDto) {
+    const passwordHash = await argon2.hash(dto.newPassword);
+    await this.tenantDb.run(async (em) => {
+      const user = await this.mustFindPrincipal(em, schoolId, userId);
+      user.passwordHash = passwordHash;
+      user.refreshTokenHash = null; // purane sessions refresh nahi ho sakte
+      await em.getRepository(User).save(user);
+    });
+    return { success: true };
+  }
+
   // ---------- helpers ----------
+
+  // Super Admin ke context me RLS sab schools dikhati hai, is liye school_id aur role dono se filter
+  private async mustFindPrincipal(em: EntityManager, schoolId: string, userId: string): Promise<User> {
+    const user = await em.findOne(User, { where: { id: userId, schoolId, role: Role.PRINCIPAL } });
+    if (!user) throw new NotFoundException('Principal not found');
+    return user;
+  }
 
   // Super Admin ke context me RLS sab schools ki rows dikhati hai, is liye school_id se filter zaroori hai
   private async activeStudentCount(schoolId: string): Promise<number> {

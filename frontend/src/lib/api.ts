@@ -111,6 +111,12 @@ export async function logout(): Promise<void> {
   }
 }
 
+// Password badalne ke baad backend naya access token deta hai (aur refresh cookie rotate karta hai).
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  const data = await api<{ accessToken: string }>("/auth/change-password", { method: "POST", body: input });
+  accessToken = data.accessToken;
+}
+
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 interface RequestOptions {

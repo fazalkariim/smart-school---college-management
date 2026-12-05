@@ -7,43 +7,46 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
-import { EMAIL_PATTERN, generatePassword, hasErrors } from "@/lib/forms";
+import { EMAIL_PATTERN, generatePassword, hasErrors, useFieldErrors } from "@/lib/forms";
 import type { Errors } from "@/lib/forms";
 import { useCreateAccount, useResetPassword, useSetAccountActive, useUpdateAccount } from "@/lib/mutations";
 import type { UserRow } from "@/lib/types";
 
 export type AccountRole = "TEACHER" | "PARENT";
 
+// Teacher / Parent rows aur Principal rows dono ko yahi screens chalate hain.
+export type AccountSummary = Pick<UserRow, "id" | "email" | "fullName" | "isActive">;
+
 export const ACCOUNT_LABEL: Record<AccountRole, { one: string; many: string }> = {
   TEACHER: { one: "teacher", many: "Teachers" },
   PARENT: { one: "parent", many: "Parents" },
 };
 
-function validateName(name: string): string | undefined {
+export function validateName(name: string): string | undefined {
   const n = name.trim();
   if (n.length < 2) return "Enter the full name.";
   if (n.length > 150) return "Use 150 characters or fewer.";
   return undefined;
 }
 
-function validateEmail(email: string): string | undefined {
+export function validateEmail(email: string): string | undefined {
   const e = email.trim();
   if (!EMAIL_PATTERN.test(e)) return "Enter a valid email address.";
   if (e.length > 255) return "Use 255 characters or fewer.";
   return undefined;
 }
 
-function validatePassword(password: string): string | undefined {
+export function validatePassword(password: string): string | undefined {
   if (password.length < 8) return "Use at least 8 characters.";
   if (password.length > 128) return "Use 128 characters or fewer.";
   return undefined;
 }
 
-function focusFirstInvalid(form: HTMLFormElement | null) {
+export function focusFirstInvalid(form: HTMLFormElement | null) {
   requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 }
 
-function PasswordField({
+export function PasswordField({
   label,
   value,
   onChange,
@@ -91,7 +94,7 @@ export function AddAccountForm({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<Errors<"fullName" | "email" | "password">>({});
+  const { errors, setErrors, edit } = useFieldErrors<"fullName" | "email" | "password">();
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -118,12 +121,12 @@ export function AddAccountForm({
 
   return (
     <form ref={ref} onSubmit={submit} noValidate className="space-y-4">
-      <Field label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={errors.fullName} autoComplete="off" required />
+      <Field label="Full name" value={fullName} onChange={(e) => edit("fullName", setFullName, e.target.value)} error={errors.fullName} autoComplete="off" required />
       <Field
         label="Email"
         type="email"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => edit("email", setEmail, e.target.value)}
         error={errors.email}
         autoComplete="off"
         required
@@ -131,7 +134,7 @@ export function AddAccountForm({
       <PasswordField
         label="Password for their first sign-in"
         value={password}
-        onChange={setPassword}
+        onChange={(v) => edit("password", setPassword, v)}
         error={errors.password}
         hint="Share it with them directly. They can change it after signing in."
       />
@@ -148,7 +151,7 @@ export function AddAccountForm({
   );
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-rule py-5 first:border-t-0 first:pt-0">
       <h3 className="mb-3 font-display text-lg font-semibold">{title}</h3>
@@ -157,12 +160,12 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function DetailsPanel({ user, onNotice }: { user: UserRow; onNotice: (m: string) => void }) {
+function DetailsPanel({ user, schoolId, onNotice }: { user: AccountSummary; schoolId?: string; onNotice: (m: string) => void }) {
   const ref = useRef<HTMLFormElement>(null);
-  const update = useUpdateAccount();
+  const update = useUpdateAccount(schoolId);
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
-  const [errors, setErrors] = useState<Errors<"fullName" | "email">>({});
+  const { errors, setErrors, edit } = useFieldErrors<"fullName" | "email">();
   const dirty = fullName.trim() !== user.fullName || email.trim().toLowerCase() !== user.email;
 
   function submit(e: FormEvent) {
@@ -183,8 +186,8 @@ function DetailsPanel({ user, onNotice }: { user: UserRow; onNotice: (m: string)
   return (
     <Panel title="Details">
       <form ref={ref} onSubmit={submit} noValidate className="space-y-4">
-        <Field label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={errors.fullName} autoComplete="off" />
-        <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} autoComplete="off" />
+        <Field label="Full name" value={fullName} onChange={(e) => edit("fullName", setFullName, e.target.value)} error={errors.fullName} autoComplete="off" />
+        <Field label="Email" type="email" value={email} onChange={(e) => edit("email", setEmail, e.target.value)} error={errors.email} autoComplete="off" />
         <FormError error={update.error} />
         <div aria-live="polite">
           {update.isSuccess && !dirty ? <p className="text-sm font-medium text-brand-deep">Saved.</p> : null}
@@ -197,8 +200,8 @@ function DetailsPanel({ user, onNotice }: { user: UserRow; onNotice: (m: string)
   );
 }
 
-function PasswordPanel({ user }: { user: UserRow }) {
-  const reset = useResetPassword();
+function PasswordPanel({ user, schoolId }: { user: AccountSummary; schoolId?: string }) {
+  const reset = useResetPassword(schoolId);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>();
 
@@ -218,6 +221,7 @@ function PasswordPanel({ user }: { user: UserRow }) {
           value={password}
           onChange={(v) => {
             reset.reset();
+            setError(undefined);
             setPassword(v);
           }}
           error={error}
@@ -237,8 +241,8 @@ function PasswordPanel({ user }: { user: UserRow }) {
   );
 }
 
-function AccessPanel({ user, onNotice }: { user: UserRow; onNotice: (m: string) => void }) {
-  const setActive = useSetAccountActive();
+function AccessPanel({ user, schoolId, onNotice }: { user: AccountSummary; schoolId?: string; onNotice: (m: string) => void }) {
+  const setActive = useSetAccountActive(schoolId);
   const [asking, setAsking] = useState(false);
 
   return (
@@ -299,12 +303,21 @@ function AccessPanel({ user, onNotice }: { user: UserRow; onNotice: (m: string) 
   );
 }
 
-export function ManageAccount({ user, onNotice }: { user: UserRow; onNotice: (m: string) => void }) {
+export function ManageAccount({
+  user,
+  schoolId,
+  onNotice,
+}: {
+  user: AccountSummary;
+  // Principal ke liye school ka id (Super Admin ke raste se). Teacher / Parent ke liye khali.
+  schoolId?: string;
+  onNotice: (m: string) => void;
+}) {
   return (
     <>
-      <DetailsPanel user={user} onNotice={onNotice} />
-      <PasswordPanel user={user} />
-      <AccessPanel user={user} onNotice={onNotice} />
+      <DetailsPanel user={user} schoolId={schoolId} onNotice={onNotice} />
+      <PasswordPanel user={user} schoolId={schoolId} />
+      <AccessPanel user={user} schoolId={schoolId} onNotice={onNotice} />
     </>
   );
 }

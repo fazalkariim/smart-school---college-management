@@ -110,3 +110,19 @@ export interface UserRow {
   isActive: boolean;
   createdAt: string;
 }
+
+// GET /schools/:id (list row se activeStudents ke baghair)
+export type SchoolDetail = Omit<SchoolRow, "activeStudents">;
+
+export interface SchoolUsage {
+  studentLimit: number;
+  activeStudents: number;
+  remaining: number;
+}
+
+export interface PrincipalRow {
+  id: string;
+  email: string;
+  fullName: string;
+  isActive: boolean;
+}

@@ -4,8 +4,11 @@ import type {
   Capacity,
   ClassRow,
   Page,
+  PrincipalRow,
   Role,
+  SchoolDetail,
   SchoolRow,
+  SchoolUsage,
   SectionRow,
   StudentDetail,
   StudentRow,
@@ -19,6 +22,30 @@ export function useSchools(params: { page: number; search: string }) {
     queryFn: () =>
       api<Page<SchoolRow>>("/schools", { query: { page: params.page, limit: 15, search: params.search } }),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useSchoolDetail(id: string | null) {
+  return useQuery({
+    queryKey: ["schools", "detail", id],
+    queryFn: () => api<SchoolDetail>(`/schools/${id}`),
+    enabled: id !== null,
+  });
+}
+
+export function useSchoolUsage(id: string | null) {
+  return useQuery({
+    queryKey: ["schools", "usage", id],
+    queryFn: () => api<SchoolUsage>(`/schools/${id}/usage`),
+    enabled: id !== null,
+  });
+}
+
+export function usePrincipals(schoolId: string | null) {
+  return useQuery({
+    queryKey: ["schools", "principals", schoolId],
+    queryFn: () => api<PrincipalRow[]>(`/schools/${schoolId}/principals`),
+    enabled: schoolId !== null,
   });
 }
 

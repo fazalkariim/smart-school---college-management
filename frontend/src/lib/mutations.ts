@@ -1,7 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { api } from "./api";
-import type { ClassRow, Gender, ParentRelation, Role, StudentDetail, StudentStatus, UserRow } from "./types";
+import { api, changePassword } from "./api";
+import type {
+  ClassRow,
+  Gender,
+  ParentRelation,
+  PrincipalRow,
+  Role,
+  SchoolDetail,
+  SchoolStatus,
+  StudentDetail,
+  StudentStatus,
+  UserRow,
+} from "./types";
 
 // Har write ke baad wo lists dobara load hoti hain jo us se badal sakti hain.
 function useWrite<V, R = unknown>(run: (vars: V) => Promise<R>, keys: QueryKey[]) {
@@ -160,22 +171,76 @@ export interface NewAccount {
 export const useCreateAccount = () =>
   useWrite((body: NewAccount) => api<UserRow>("/users", { method: "POST", body }), USER_KEYS);
 
-export const useUpdateAccount = () =>
+// Principal accounts Super Admin ke raste se chalte hain: /schools/:id/principals/:userId.
+// Teacher / Parent principal ke raste se: /users/:id. Dono ek hi screens use karte hain.
+function accountPath(id: string, schoolId?: string): string {
+  return schoolId ? `/schools/${schoolId}/principals/${id}` : `/users/${id}`;
+}
+
+const accountKeys = (schoolId?: string): QueryKey[] => (schoolId ? [["schools"]] : USER_KEYS);
+
+export const useUpdateAccount = (schoolId?: string) =>
   useWrite(
     (v: { id: string; body: { fullName: string; email: string } }) =>
-      api<UserRow>(`/users/${v.id}`, { method: "PATCH", body: v.body }),
-    [...USER_KEYS, ["classes"], ["students"]],
+      api<{ id: string; fullName: string; email: string }>(accountPath(v.id, schoolId), { method: "PATCH", body: v.body }),
+    schoolId ? accountKeys(schoolId) : [...USER_KEYS, ["classes"], ["students"]],
   );
 
-export const useSetAccountActive = () =>
+export const useSetAccountActive = (schoolId?: string) =>
   useWrite(
     (v: { id: string; isActive: boolean }) =>
-      api<UserRow>(`/users/${v.id}/status`, { method: "PATCH", body: { isActive: v.isActive } }),
-    USER_KEYS,
+      api<{ id: string; isActive: boolean }>(`${accountPath(v.id, schoolId)}/status`, {
+        method: "PATCH",
+        body: { isActive: v.isActive },
+      }),
+    accountKeys(schoolId),
   );
 
-export const useResetPassword = () =>
-  useWrite((v: { id: string; newPassword: string }) =>
-    api(`/users/${v.id}/reset-password`, { method: "POST", body: { newPassword: v.newPassword } }),
+export const useResetPassword = (schoolId?: string) =>
+  useWrite(
+    (v: { id: string; newPassword: string }) =>
+      api(`${accountPath(v.id, schoolId)}/reset-password`, { method: "POST", body: { newPassword: v.newPassword } }),
     [],
   );
+
+// ---------- schools (Super Admin) ----------
+
+export interface NewSchool {
+  name: string;
+  slug?: string;
+  studentLimit: number;
+  monthlyRent: number;
+  yearlyRent: number;
+  principal: { fullName: string; email: string; password: string };
+}
+
+export interface SchoolChanges {
+  name?: string;
+  slug?: string;
+  studentLimit?: number;
+  monthlyRent?: number;
+  yearlyRent?: number;
+}
+
+const SCHOOL_KEYS: QueryKey[] = [["schools"]];
+
+export const useCreateSchool = () =>
+  useWrite((body: NewSchool) => api<{ school: SchoolDetail; principal: PrincipalRow | null }>("/schools", { method: "POST", body }), SCHOOL_KEYS);
+
+export const useUpdateSchool = (id: string) =>
+  useWrite((body: SchoolChanges) => api<SchoolDetail>(`/schools/${id}`, { method: "PATCH", body }), SCHOOL_KEYS);
+
+export const useSetSchoolStatus = (id: string) =>
+  useWrite((status: SchoolStatus) => api<SchoolDetail>(`/schools/${id}/status`, { method: "PATCH", body: { status } }), SCHOOL_KEYS);
+
+export const useAddPrincipal = (schoolId: string) =>
+  useWrite(
+    (body: { fullName: string; email: string; password: string }) =>
+      api<PrincipalRow>(`/schools/${schoolId}/principals`, { method: "POST", body }),
+    SCHOOL_KEYS,
+  );
+
+// ---------- my own password ----------
+
+export const useChangePassword = () =>
+  useMutation({ mutationFn: (v: { currentPassword: string; newPassword: string }) => changePassword(v) });

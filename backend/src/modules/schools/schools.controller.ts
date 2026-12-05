@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
+import { ResetPasswordDto, SetUserStatusDto, UpdateUserDto } from '../users/dto/update-user.dto';
 import { ChangeSchoolStatusDto } from './dto/change-status.dto';
 import { CreatePrincipalDto } from './dto/create-principal.dto';
 import { CreateSchoolDto } from './dto/create-school.dto';
@@ -57,5 +58,36 @@ export class SchoolsController {
   @Post(':id/principals')
   addPrincipal(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePrincipalDto) {
     return this.schools.addPrincipal(id, dto);
+  }
+
+  // Principal ka naam / email theek karna
+  @Patch(':id/principals/:userId')
+  updatePrincipal(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.schools.updatePrincipal(id, userId, dto);
+  }
+
+  // Principal ka account band / dobara chalu
+  @Patch(':id/principals/:userId/status')
+  setPrincipalStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: SetUserStatusDto,
+  ) {
+    return this.schools.setPrincipalStatus(id, userId, dto);
+  }
+
+  // Principal apna password bhool jaye to Super Admin naya set karta hai
+  @Post(':id/principals/:userId/reset-password')
+  @HttpCode(200)
+  resetPrincipalPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: ResetPasswordDto,
+  ) {
+    return this.schools.resetPrincipalPassword(id, userId, dto);
   }
 }

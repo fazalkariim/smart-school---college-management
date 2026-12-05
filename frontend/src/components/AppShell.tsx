@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { ChangePasswordDialog } from "@/features/ChangePasswordDialog";
 import { NAV, ROLE_LABEL, canOpen, homeFor } from "@/lib/roles";
 import type { SessionUser } from "@/lib/types";
 import { Button } from "./ui/Button";
@@ -64,6 +65,7 @@ function Account({ user }: { user: SessionUser }) {
   const { signOut } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
 
   async function handleSignOut() {
     setBusy(true);
@@ -75,9 +77,13 @@ function Account({ user }: { user: SessionUser }) {
     <div className="border-t border-rule pt-4">
       <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
       <p className="text-sm text-muted">{ROLE_LABEL[user.role]}</p>
-      <Button variant="secondary" loading={busy} onClick={handleSignOut} className="mt-3 w-full">
+      <Button variant="quiet" onClick={() => setChanging(true)} className="mt-2 w-full justify-start px-0!">
+        Change password
+      </Button>
+      <Button variant="secondary" loading={busy} onClick={handleSignOut} className="mt-2 w-full">
         Sign out
       </Button>
+      <ChangePasswordDialog open={changing} onClose={() => setChanging(false)} />
     </div>
   );
 }

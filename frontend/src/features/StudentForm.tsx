@@ -129,8 +129,16 @@ export function StudentForm({ mode, initial, submitLabel, busy, error, blockedRe
   const [relation, setRelation] = useState<ParentRelation>("FATHER");
   const [errors, setErrors] = useState<Errors<keyof StudentFormValues>>({});
 
-  const set = <K extends keyof StudentFormValues>(key: K, value: StudentFormValues[K]) =>
+  // Field me kuch likhte hi uski purani galti hat jati hai; agla submit sab dobara check karta hai.
+  const set = <K extends keyof StudentFormValues>(key: K, value: StudentFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
+    setErrors((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

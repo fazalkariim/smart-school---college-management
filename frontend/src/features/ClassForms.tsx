@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { FormError } from "@/components/ui/FormError";
 import { Select } from "@/components/ui/Select";
-import { hasErrors } from "@/lib/forms";
+import { hasErrors, useFieldErrors } from "@/lib/forms";
 import type { Errors } from "@/lib/forms";
 import { useCreateClass, useCreateSection, useUpdateClass, useUpdateSection } from "@/lib/mutations";
 import { useAccountOptions } from "@/lib/queries";
@@ -45,7 +45,7 @@ export function ClassForm({
   const update = useUpdateClass();
   const [name, setName] = useState(cls?.name ?? "");
   const [order, setOrder] = useState(String(cls?.sortOrder ?? nextOrder));
-  const [errors, setErrors] = useState<Errors<"name" | "order">>({});
+  const { errors, setErrors, edit } = useFieldErrors<"name" | "order">();
   const mutation = cls ? update : create;
 
   function submit(e: FormEvent) {
@@ -66,7 +66,7 @@ export function ClassForm({
 
   return (
     <form ref={ref} onSubmit={submit} noValidate className="space-y-4">
-      <Field label="Class name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="off" required />
+      <Field label="Class name" value={name} onChange={(e) => edit("name", setName, e.target.value)} error={errors.name} autoComplete="off" required />
       <Field
         label="Order in lists"
         type="number"
@@ -74,7 +74,7 @@ export function ClassForm({
         min={0}
         max={1000}
         value={order}
-        onChange={(e) => setOrder(e.target.value)}
+        onChange={(e) => edit("order", setOrder, e.target.value)}
         error={errors.order}
         hint="Classes are listed from the lowest number to the highest."
         className="figures"
@@ -103,7 +103,7 @@ export function SectionForm({
   const [name, setName] = useState(section?.name ?? "");
   const [capacity, setCapacity] = useState(String(section?.capacity ?? 40));
   const [teacherId, setTeacherId] = useState(section?.classTeacherId ?? "");
-  const [errors, setErrors] = useState<Errors<"name" | "capacity">>({});
+  const { errors, setErrors, edit } = useFieldErrors<"name" | "capacity">();
   const mutation = section ? update : create;
 
   function submit(e: FormEvent) {
@@ -125,7 +125,7 @@ export function SectionForm({
   return (
     <form ref={ref} onSubmit={submit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Section name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="off" required />
+        <Field label="Section name" value={name} onChange={(e) => edit("name", setName, e.target.value)} error={errors.name} autoComplete="off" required />
         <Field
           label="Seats"
           type="number"
@@ -133,7 +133,7 @@ export function SectionForm({
           min={1}
           max={200}
           value={capacity}
-          onChange={(e) => setCapacity(e.target.value)}
+          onChange={(e) => edit("capacity", setCapacity, e.target.value)}
           error={errors.capacity}
           className="figures"
         />
