@@ -8,6 +8,7 @@ import { validateEnv } from './config/env';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { AcademicModule } from './modules/academic/academic.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { SchoolsModule } from './modules/schools/schools.module';
 import { StudentsModule } from './modules/students/students.module';
@@ -24,6 +25,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     UsersModule,
     AcademicModule,
     StudentsModule,
+    AttendanceModule,
     AuthModule,
     HealthModule,
   ],

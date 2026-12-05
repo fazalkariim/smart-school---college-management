@@ -17,11 +17,15 @@ export const NAV: Record<Role, NavItem[]> = {
   SUPER_ADMIN: [{ href: "/schools", label: "Schools" }],
   PRINCIPAL: [
     { href: "/dashboard", label: "Overview" },
+    { href: "/attendance", label: "Attendance" },
     { href: "/students", label: "Students" },
     { href: "/classes", label: "Classes" },
     { href: "/people", label: "People" },
   ],
-  TEACHER: [{ href: "/students", label: "Students" }],
+  TEACHER: [
+    { href: "/attendance", label: "Attendance" },
+    { href: "/students", label: "Students" },
+  ],
   PARENT: [{ href: "/children", label: "My children" }],
 };
 

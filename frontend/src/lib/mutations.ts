@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
 import { api, changePassword } from "./api";
 import type {
+  AttendanceSheet,
+  AttendanceStatus,
   ClassRow,
   Gender,
   ParentRelation,
@@ -244,3 +246,28 @@ export const useAddPrincipal = (schoolId: string) =>
 
 export const useChangePassword = () =>
   useMutation({ mutationFn: (v: { currentPassword: string; newPassword: string }) => changePassword(v) });
+
+// ---------- attendance ----------
+
+export interface AttendanceEntry {
+  studentId: string;
+  status: AttendanceStatus;
+  note: string | null;
+}
+
+// Backend naye sheet ke saath jawab deta hai, wohi seedha cache me rakh dete hain (dobara fetch ki zaroorat nahi).
+export function useSaveAttendance() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { sectionId: string; date: string; entries: AttendanceEntry[] }) =>
+      api<AttendanceSheet>("/attendance/sheet", { method: "PUT", body: v }),
+    onSuccess: (sheet, v) => {
+      client.setQueryData(["attendance", "sheet", v.sectionId, v.date], sheet);
+      return Promise.all(
+        ["overview", "summary", "student"].map((kind) =>
+          client.invalidateQueries({ queryKey: ["attendance", kind] }),
+        ),
+      );
+    },
+  });
+}

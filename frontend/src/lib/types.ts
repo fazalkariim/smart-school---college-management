@@ -126,3 +126,101 @@ export interface PrincipalRow {
   fullName: string;
   isActive: boolean;
 }
+
+// ---------- attendance ----------
+
+export type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "LEAVE";
+
+export interface AttendanceCounts {
+  present: number;
+  absent: number;
+  late: number;
+  leave: number;
+}
+
+export interface SheetStudent {
+  studentId: string;
+  admissionNo: string;
+  fullName: string;
+  gender: Gender;
+  // null = abhi mark nahi hua
+  status: AttendanceStatus | null;
+  note: string | null;
+}
+
+export interface SectionRef {
+  id: string;
+  name: string;
+  classId: string;
+  className: string;
+}
+
+export interface AttendanceSheet {
+  date: string;
+  section: SectionRef;
+  students: SheetStudent[];
+  summary: AttendanceCounts & { total: number; marked: number; unmarked: number };
+  markedBy: { fullName: string; at: string } | null;
+}
+
+export type SectionDayState = "NO_STUDENTS" | "NOT_MARKED" | "PARTIAL" | "COMPLETE";
+
+export interface OverviewSection extends AttendanceCounts {
+  sectionId: string;
+  sectionName: string;
+  classId: string;
+  className: string;
+  classTeacher: string | null;
+  students: number;
+  marked: number;
+  state: SectionDayState;
+}
+
+export interface AttendanceOverview {
+  date: string;
+  totals: AttendanceCounts & { sections: number; sectionsMarked: number; students: number; marked: number };
+  sections: OverviewSection[];
+}
+
+export interface AttendanceRecordRow {
+  date: string;
+  status: AttendanceStatus;
+  note: string | null;
+  sectionId: string;
+}
+
+export interface AttendanceSummaryCounts extends AttendanceCounts {
+  total: number;
+  // (present + late) / total. Koi din mark na hua ho to null.
+  percentage: number | null;
+}
+
+export interface StudentAttendance {
+  student: {
+    id: string;
+    admissionNo: string;
+    fullName: string;
+    status: StudentStatus;
+    sectionId: string | null;
+    sectionName: string | null;
+    className: string | null;
+  };
+  from: string;
+  to: string;
+  summary: AttendanceSummaryCounts;
+  records: AttendanceRecordRow[];
+}
+
+export interface SectionAttendanceStudent extends AttendanceSummaryCounts {
+  studentId: string;
+  admissionNo: string;
+  fullName: string;
+}
+
+export interface SectionAttendanceSummary {
+  section: SectionRef;
+  from: string;
+  to: string;
+  daysMarked: number;
+  students: SectionAttendanceStudent[];
+}

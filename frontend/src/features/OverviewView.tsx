@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyNotice, ErrorNotice } from "@/components/ui/States";
 import { useAuth } from "@/lib/auth";
 import { firstName, formatNumber } from "@/lib/format";
-import { useCapacity, useClasses, useUserCount } from "@/lib/queries";
+import { useAttendanceOverview, useCapacity, useClasses, useUserCount } from "@/lib/queries";
+import { todayInSchool } from "@/lib/dates";
 
 function Section({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
   return (
@@ -33,6 +34,7 @@ export function OverviewView() {
   const classes = useClasses();
   const teachers = useUserCount("TEACHER");
   const parents = useUserCount("PARENT");
+  const attendance = useAttendanceOverview(todayInSchool());
 
   return (
     <>
@@ -59,6 +61,34 @@ export function OverviewView() {
           </>
         ) : (
           <div className="h-16 animate-pulse rounded bg-rule/50" role="status" aria-label="Loading seats" />
+        )}
+      </Section>
+
+      <Section title="Attendance today" className="max-w-3xl">
+        {attendance.error && !attendance.data ? (
+          <ErrorNotice what="today’s attendance" error={attendance.error} onRetry={() => void attendance.refetch()} />
+        ) : attendance.data ? (
+          attendance.data.totals.sections === 0 ? (
+            <EmptyNotice>Attendance starts once you have classes with sections and students.</EmptyNotice>
+          ) : (
+            <>
+              <p className="figures font-display text-2xl font-semibold">
+                {attendance.data.totals.sectionsMarked} of {attendance.data.totals.sections}{" "}
+                {attendance.data.totals.sections === 1 ? "section" : "sections"} done
+              </p>
+              <p className="figures mt-1 text-muted">
+                {formatNumber(attendance.data.totals.present)} present, {formatNumber(attendance.data.totals.absent)} absent,{" "}
+                {formatNumber(attendance.data.totals.late)} late, {formatNumber(attendance.data.totals.leave)} on leave.
+              </p>
+              <p className="mt-3">
+                <Link href="/attendance" className="font-semibold text-brand underline underline-offset-2">
+                  Open attendance
+                </Link>
+              </p>
+            </>
+          )
+        ) : (
+          <div className="h-16 animate-pulse rounded bg-rule/50" role="status" aria-label="Loading attendance" />
         )}
       </Section>
 

@@ -1,6 +1,8 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
+  AttendanceOverview,
+  AttendanceSheet,
   Capacity,
   ClassRow,
   Page,
@@ -9,7 +11,9 @@ import type {
   SchoolDetail,
   SchoolRow,
   SchoolUsage,
+  SectionAttendanceSummary,
   SectionRow,
+  StudentAttendance,
   StudentDetail,
   StudentRow,
   StudentStatus,
@@ -129,5 +133,39 @@ export function useAccountOptions(role: "TEACHER" | "PARENT") {
   return useQuery({
     queryKey: ["users", "options", role],
     queryFn: () => api<Page<UserRow>>("/users", { query: { role, isActive: true, limit: 100 } }),
+  });
+}
+
+// ---------- attendance ----------
+
+export function useAttendanceOverview(date: string) {
+  return useQuery({
+    queryKey: ["attendance", "overview", date],
+    queryFn: () => api<AttendanceOverview>("/attendance/overview", { query: { date } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAttendanceSheet(sectionId: string, date: string) {
+  return useQuery({
+    queryKey: ["attendance", "sheet", sectionId, date],
+    queryFn: () => api<AttendanceSheet>("/attendance/sheet", { query: { sectionId, date } }),
+  });
+}
+
+export function useSectionAttendanceSummary(sectionId: string, range: { from: string; to: string }) {
+  return useQuery({
+    queryKey: ["attendance", "summary", sectionId, range.from, range.to],
+    queryFn: () => api<SectionAttendanceSummary>(`/attendance/sections/${sectionId}/summary`, { query: range }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStudentAttendance(studentId: string | null, range: { from: string; to: string }) {
+  return useQuery({
+    queryKey: ["attendance", "student", studentId, range.from, range.to],
+    queryFn: () => api<StudentAttendance>(`/attendance/students/${studentId}`, { query: range }),
+    enabled: studentId !== null,
+    placeholderData: keepPreviousData,
   });
 }

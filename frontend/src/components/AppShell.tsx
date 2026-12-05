@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { ChangePasswordDialog } from "@/features/ChangePasswordDialog";
 import { NAV, ROLE_LABEL, canOpen, homeFor } from "@/lib/roles";
+import { confirmLeaveIfUnsaved } from "@/lib/unsaved";
 import type { SessionUser } from "@/lib/types";
 import { Button } from "./ui/Button";
 
@@ -45,7 +46,14 @@ function NavLinks({ user, pathname, onNavigate }: { user: SessionUser; pathname:
             <li key={item.href}>
               <Link
                 href={item.href}
-                onClick={onNavigate}
+                onClick={(e) => {
+                  // Sheet par likha hua save na ho to pehle pooch lete hain
+                  if (!confirmLeaveIfUnsaved()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  onNavigate?.();
+                }}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-10 items-center rounded-md px-3 text-sm font-semibold transition-colors ${
                   active ? "bg-brand text-white" : "text-ink hover:bg-brand-wash"
